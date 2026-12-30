@@ -1,6 +1,7 @@
 // Extra scenery that fills the empty stretches: beach plants, kelp, sea stacks, glowing deep-sea life, wreckage.
 // main.js calls addDetails() last, so its random numbers don't move anything placed earlier.
 import * as THREE from 'three';
+import { follow } from './moments.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { between, floorHeight, noise, random } from './world.js';
 import { shared, waterGLSL, wet } from './water.js';
@@ -570,10 +571,12 @@ export function addDetails({ scene, matrix, instanced, scatterModel, unit, addSc
   scene.add(makeBubbles([...reefVents, ...vents.map(([x, z, size]) => [x, floorHeight(x, z) + size * 0.95, z, 16, 0.15])], 70, uScale));
 
   // Moves something round a circle, facing the way it goes.
-  const circle = ({ mesh, x, y, z, r, speed, start }, time, bob, bank) => {
+  const circle = (c, time, bob, bank) => {
+    const { mesh, x, y, z, r, speed, start } = c;
     const a = start + time * speed, s = Math.sign(speed);
     mesh.position.set(x + Math.cos(a) * r, y + Math.sin(time * 0.35 + start) * bob, z + Math.sin(a) * r);
     mesh.rotation.set(0, Math.atan2(-Math.sin(a) * s, Math.cos(a) * s), -s * bank, 'YXZ');
+    if (c.lead) follow(c, mesh, time, (t, out) => { const b = c.start + t * speed; return out.set(x + Math.cos(b) * r, y + Math.sin(t * 0.35 + c.start) * bob, z + Math.sin(b) * r); }, -s * bank);
   };
   const move = (time, under) => {
     for (const mesh of islands) mesh.visible = !under;
@@ -594,5 +597,5 @@ export function addDetails({ scene, matrix, instanced, scatterModel, unit, addSc
     }
     for (const w of whales) circle(w, time, 1.2, 0.12);
   };
-  return { move, turtle: turtles[1].mesh, whales: [whales[0].mesh, whales[2].mesh] };
+  return { move, turtle: turtles[1].mesh, whales: [whales[0].mesh, whales[2].mesh], actors: { gulls, turtles, whales } };
 }

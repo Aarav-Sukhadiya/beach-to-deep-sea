@@ -22,11 +22,21 @@ export const shared = {
   uUnder: { value: 0 },                // 1 when the camera is under water
   uLamp: { value: 0 },                 // diving lamp strength
   uLook: { value: new THREE.Vector3(0, 0, -1) },
-  uBeacon: { value: new THREE.Vector3(0, -1000, 0) },     // the light in the drowned temple
+  uBeacon: { value: new THREE.Vector3(0, -1000, 0) },     // the pearl in the drowned temple
+  uBeaconGlow: { value: 0 },           // how awake it is
+  uPulse: { value: new THREE.Vector4() },                 // a wave of light through glowing things: centre and radius
+  uPulsePower: { value: 0 },
+  uRays: { value: 1 },                 // strength of the light shafts
 };
 
 export const waterGLSL = /* glsl */`
-  uniform float uTime, uUnder, uLamp;
+  uniform float uTime, uUnder, uLamp, uBeaconGlow, uPulsePower;
+  uniform vec4 uPulse;
+  // How much brighter something that glows is while a wave of light passes (see moments.js).
+  float pulseAt(vec3 p) {
+    float out1 = distance(p, uPulse.xyz), behind = uPulse.w - out1;
+    return 1.0 + uPulsePower * 3.6 * smoothstep(1.5, 5.0, out1) * smoothstep(-1.5, 0.5, behind) * exp(-max(behind, 0.0) * 0.16);
+  }
   uniform vec3 uSun, uLook, uBeacon;
   uniform sampler2D uCaustics;
   // How much daylight is left at a depth. Red goes first, blue last.
@@ -98,9 +108,16 @@ export function wet(material, { sway = 0, swim = 0, rock = false, detail, extra 
             * vec3(1.0, 0.95, 0.85) * 7.5 / (1.0 + away * away * 0.0022);
           vec3 toBeacon = uBeacon - vWorldP;
           float gap = length(toBeacon);
-          lit += diffuseColor.rgb * vec3(0.45, 0.95, 1.1) * 70.0 / (75.0 + gap * gap) * exp(-gap * 0.02)
-            * (0.2 + 0.8 * max(dot((vec4(normal, 0.0) * viewMatrix).xyz, toBeacon / gap), 0.0));
-          outgoingLight = lit + totalEmissiveRadiance;
+          if (gap < 80.0) {
+            // The faintest haze of light around the temple, so its size can be made out in the dark.
+            lit += diffuseColor.rgb * vec3(0.30, 0.78, 0.86) * smoothstep(80.0, 35.0, gap) * smoothstep(5.0, 16.0, gap) * (0.55 + 0.45 * (vec4(normal, 0.0) * viewMatrix).y);
+            // Moonlight from the pearl, rippling over everything as if through moving water.
+            vec3 ray = -toBeacon / gap;
+            float ripple = textureLod(uCaustics, ray.xz / (0.75 + abs(ray.y)) * 0.42 + uTime * 0.004, 1.0).r;
+            lit += diffuseColor.rgb * vec3(0.88, 0.98, 1.0) * uBeaconGlow * (0.55 + 2.4 * ripple * smoothstep(1.5, 5.0, gap)) * 70.0 / (75.0 + gap * gap) * exp(-gap * 0.02)
+              * (0.2 + 0.8 * max(dot((vec4(normal, 0.0) * viewMatrix).xyz, toBeacon / gap), 0.0));
+          }
+          outgoingLight = lit + totalEmissiveRadiance * pulseAt(vWorldP);
         }
         #include <opaque_fragment>`)
       .replace('#include <fog_fragment>', 'gl_FragColor.rgb = throughWater(gl_FragColor.rgb, vWorldP);');
@@ -336,13 +353,13 @@ export class LightShafts extends Pass {
     // The shafts are soft, so they are worked out at half size (a quarter of the pixels) and then added on.
     this.small = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
     this.add = new FullScreenQuad(new THREE.ShaderMaterial({
-      uniforms: { tColor: { value: null }, tShafts: { value: this.small.texture }, uTexel: { value: new THREE.Vector2() }, uOn: { value: 0 } },
+      uniforms: { tColor: { value: null }, tShafts: { value: this.small.texture }, uTexel: { value: new THREE.Vector2() }, uOn: { value: 0 }, uRays: shared.uRays },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
-        varying vec2 vUv; uniform sampler2D tColor, tShafts; uniform vec2 uTexel; uniform float uOn;
+        varying vec2 vUv; uniform sampler2D tColor, tShafts; uniform vec2 uTexel; uniform float uOn, uRays;
         void main() {
           vec4 color = texture2D(tColor, vUv);
-          if (uOn > 0.5) color.rgb += 0.25 * (texture2D(tShafts, vUv + uTexel).rgb + texture2D(tShafts, vUv - uTexel).rgb
+          if (uOn > 0.5) color.rgb += 0.25 * uRays * (texture2D(tShafts, vUv + uTexel).rgb + texture2D(tShafts, vUv - uTexel).rgb
             + texture2D(tShafts, vUv + vec2(uTexel.x, -uTexel.y)).rgb + texture2D(tShafts, vUv + vec2(-uTexel.x, uTexel.y)).rgb);
           gl_FragColor = color;
         }`,

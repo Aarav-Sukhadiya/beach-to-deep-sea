@@ -18,6 +18,7 @@ There is no build step, package manager, linter or test suite: plain ES modules,
 - `details.js`: extra scenery for every zone, with its own count settings. `addDetails()` places it and returns the function `frame()` calls to animate it. It returns `{ move, turtle, whales }`; the last two are things viewpoints follow.
 - `beyond.js`: everything past the wreck (z < -245). `addBeyond()` must stay after `addDetails()`, so neither shifts the seeded layout.
 - `props.js`: places Poly Haven models across all zones. `addProps()` runs after `addBeyond()` and is now the last thing placed; add new scenery there.
+- `moments.js`: scenes that play when the camera settles at a viewpoint.
 - `lod.js`: detail levels, culling and shadow casters for scattered objects.
 - `tour.js`: `STOPS` (viewpoints), the scroll-to-distance mapping, captions and navigation dots.
 - `main.js`: count settings at the top, asset loading, placement of everything, post-processing, and the frame loop.
@@ -26,9 +27,15 @@ There is no build step, package manager, linter or test suite: plain ES modules,
 
 **Scroll.** `tour.js` sets the page height from `STOPS`. The scroll fraction is smoothed into `progress`, and `tourAt(progress)` turns that into metres along `route`, plus how strongly a viewpoint holds the camera (`hold`); `faceSight()` in `main.js` uses it to turn the camera. A stop's `look` is a fixed point or the name of a moving thing that `faceSight()` knows. The look up at the surface is keyed to distance as a fraction of `upperRoute` (beach to wreck only), and jellyfish heights also use `upperRoute`, so extending `ONWARD` leaves them alone. Other effects depend on camera depth.
 
+**Moments.** `CUES` in `moments.js` has one entry per entry in `STOPS`, in the same order; `ON` turns them all off. A moment never moves anything itself: it sets `lead` (`weight(t)`, `place(t, ...)`) on a school or creature, and the code that already moves it (`moveSchools()`, `circle()` in `details.js`, `move()` in `beyond.js`) blends towards that. Both are functions of time, so direction can be worked out from two moments in time. Moments overlap when the visitor moves on, and `start()` combines the leads. The names given to `schools` depend on the order of the `addSchool()` calls. `uPulse`/`uPulsePower` send a wave of brightness through emissive materials and jellyfish; `uRays` scales the light shafts.
+
 **View distance.** Under water `camera.far` drops to 170, because fog hides anything further. The backdrop sphere is scaled to fit inside it.
 
 **`uBeacon`** in `shared` is the light of the pearl in the temple (the clam in `beyond.js`); `frame()` dims the lamp near it so the pearl isn't washed out. three.js lights have almost no effect at depth, because `wet()` multiplies them by the remaining daylight; use emissive materials, the lamp or the beacon.
+
+**`uBeaconGlow`** is how awake the pearl is, from about 0.35 when the camera is far to about 1.2 beside it. `moveBeyond()` sets it from the camera's distance, along with how far the clam is open; the aura, mist, rippling light and the glow in the temple's cracks all follow it.
+
+**Temple size.** `K` in `addBeyond()` scales the hall, columns and steps; `DECK` is the height of its floor. The altar, clam and moon gate are not scaled. The end of `ONWARD` in `world.js`, the last two `STOPS` and the statues in `props.js` are fitted to it by hand.
 
 **`wet(material, { sway, swim, rock, detail, extra })`** patches a standard three.js material through `onBeforeCompile` to add depth colour, caustics, lamp light and water fog. Every built-in material that can be under water needs it; custom `ShaderMaterial`s use `shared` and `waterGLSL` instead. Things to know:
 - It works by replacing three.js shader chunk strings (`#include <opaque_fragment>` and so on). If a string no longer matches after a three.js upgrade, the effect disappears without an error. The sand material in `main.js` also replaces a line inside `normal_fragment_maps`.

@@ -14,6 +14,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addDetails } from './details.js';
 import { addBeyond } from './beyond.js';
 import { addProps } from './props.js';
+import { makeMoments } from './moments.js';
 import { STOPS, makeGuide, tourAt } from './tour.js';
 
 // ---------- Settings ----------
@@ -315,18 +316,20 @@ function addSchool({ levels, material }, first, count, { x, y, z, rx, rz, speed,
   schools.push({ mesh, levels, reach, size, around: new THREE.Sphere(new THREE.Vector3(x, y, z), reach), members, x, y, z, rx, rz, speed, start: random() * 6.28 });
 }
 const sightlines = new THREE.Frustum(), clip = new THREE.Matrix4();
-const here = new THREE.Vector3(), there = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), turnTo = new THREE.Matrix4();
+const here = new THREE.Vector3(), there = new THREE.Vector3(), pulled = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), turnTo = new THREE.Matrix4();
 function moveSchools(time) {
   sightlines.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const s of schools) {
     const gap = Math.max(0.5, camera.position.distanceTo(s.around.center) - s.reach);
-    s.mesh.visible = gap < 80 && sightlines.intersectsSphere(s.around);
+    s.mesh.visible = !!s.lead || (gap < 80 && sightlines.intersectsSphere(s.around));
     if (!s.mesh.visible) continue;                 // no need to move fish nobody can see
     s.mesh.geometry = s.levels[Math.min(s.levels.length - 1, gap < s.size * 9 ? 0 : gap < s.size * 32 ? 1 : 2)];
     s.members.forEach((f, i) => {
       const at = (t, out) => {
         const a = s.start + f.lag + t * s.speed;
-        return out.set(s.x + Math.cos(a) * (s.rx + f.side), s.y + f.up + Math.sin(a * 2 + f.wobble) * 0.25, s.z + Math.sin(a) * (s.rz + f.side));
+        out.set(s.x + Math.cos(a) * (s.rx + f.side), s.y + f.up + Math.sin(a * 2 + f.wobble) * 0.25, s.z + Math.sin(a) * (s.rz + f.side));
+        const w = s.lead?.weight(t - i % 17 * 0.09);          // some fish react sooner than others
+        return w ? out.lerp(s.lead.place(t, f, i, s.members.length, pulled), w) : out;
       };
       at(time, here);
       at(time + 0.15 * Math.sign(s.speed) / Math.abs(s.speed) * 0.1 * Math.sign(s.speed), there);
@@ -415,8 +418,9 @@ scene.add(specks);
 
 // Must stay last, in this order: see details.js and beyond.js.
 const kit = { scene, matrix, instanced, scatterModel, unit, addSchool, models: { shell, rock, boulder, driftwood, ...scans }, whole, pieces, coralRock, uScale: specks.material.uniforms.uScale, crowd, grain: { rock: coralRock.map, wood: palmBark.map, skin: coralSkin.map, marble } };
-const details = addDetails(kit), moveBeyond = addBeyond(kit);
+const details = addDetails(kit), beyond = addBeyond(kit);
 addProps(kit);
+const directMoment = makeMoments({ scene, uScale: kit.uScale, schools, ...details.actors, jellies: beyond.jellies });
 
 // ---------- Picture effects ----------
 const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) });
@@ -477,10 +481,11 @@ let sightOf = -1, shadowAge = 0;
 const shadowsAt = new THREE.Vector3(1e9, 0, 0);
 
 // Turns the camera towards what the viewpoint is about, as strongly as the viewpoint holds it.
-function faceSight({ index, hold, through }, step) {
+function faceSight({ index, hold, through }, step, special) {
   const { look } = STOPS[index];
   if (!look || !hold) return;
-  if (look === 'turtle') wanted.copy(details.turtle.position);
+  if (special) wanted.copy(special);
+  else if (look === 'turtle') wanted.copy(details.turtle.position);
   else if (look === 'whale') wanted.copy(details.whales.reduce((a, b) => a.position.distanceToSquared(camera.position) < b.position.distanceToSquared(camera.position) ? a : b).position);
   else wanted.set(...look);
   if (sightOf !== index) sight.copy(wanted); else sight.lerp(wanted, 1 - Math.exp(-step / 900));
@@ -509,7 +514,8 @@ function frame(ms) {
     camera.position.y += Math.sin(time * 0.55) * 0.08;
   }
   camera.lookAt(ahead.add(camera.position));
-  faceSight(tour, step);
+  const moment = directMoment(tour, time);
+  faceSight(tour, step, moment.sight);
   updateGuide(tour);
   if (!still) glance.lerp(mouse, 1 - Math.exp(-step / 400));
   camera.rotateY(-glance.x * (0.16 + tour.hold * 0.34));
@@ -521,6 +527,7 @@ function frame(ms) {
   shared.uUnder.value = under ? 1 : 0;
   shared.uLamp.value = THREE.MathUtils.smoothstep(-camera.position.y, 42, 66)
     * (0.07 + 0.93 * THREE.MathUtils.smoothstep(camera.position.distanceTo(shared.uBeacon.value), 9, 30));      // the pearl lights the temple by itself
+  shared.uLamp.value *= 1 - moment.dim;
   camera.getWorldDirection(shared.uLook.value);
   scene.background = under ? null : sky;
   const far = under ? 170 : 1500;       // water hides everything further away, so don't draw it
@@ -540,10 +547,13 @@ function frame(ms) {
   if (moved && camera.position.y > -55) { shadowsAt.copy(sun.target.position); chooseShadows(shadowsAt); renderer.shadowMap.needsUpdate = true; }
   else if (camera.position.y > -3 && ++shadowAge % 3 === 0) renderer.shadowMap.needsUpdate = true;
 
-  crowns.forEach((c, i) => { c.rotation.set(Math.sin(time * 0.9 + i) * 0.025, Math.sin(time * 0.6 + i * 2) * 0.03, Math.sin(time * 1.1 + i * 3) * 0.03); });
+  crowns.forEach((c, i) => {
+    const gust = moment.gust * (0.09 + 0.035 * Math.sin(time * 2.3 + i * 1.3));
+    c.rotation.set(Math.sin(time * 0.9 + i) * 0.025, Math.sin(time * 0.6 + i * 2) * 0.03, Math.sin(time * 1.1 + i * 3) * 0.03 - gust);
+  });
   moveSchools(time);
   details.move(time, under);
-  moveBeyond(time, camera.position.z);
+  beyond.move(time, camera.position, moment.wake);
   for (const { manta, y, z, radius, speed, start } of mantas) {
     const a = start + time * speed;
     manta.position.set(Math.cos(a) * radius, y + Math.sin(time * 0.3 + start), z + Math.sin(a) * radius);
@@ -552,7 +562,8 @@ function frame(ms) {
   jellies.forEach(({ jelly, y }, i) => { jelly.position.y = y + Math.sin(time * 0.35 + i) * 0.7; });
 
   chooseDetail(camera, under);
-  if (camera.position.y < 12 && camera.position.y > -75) drawCaustics(renderer);      // no sunlight left below that
+  // No sunlight left below 75 metres, but the pearl's light ripples too.
+  if ((camera.position.y < 12 && camera.position.y > -75) || camera.position.distanceTo(shared.uBeacon.value) < 60) drawCaustics(renderer);
   composer.render();
 }
 // Prepare every shader and texture now, so nothing stutters when it first comes into view.
@@ -568,4 +579,5 @@ if (location.search.includes('stats')) {           // open the page with ?stats 
   window.stats = { renderer, scene, camera };
 }
 renderer.setAnimationLoop(frame);
-document.getElementById('loading').classList.add('done');
+// The first picture takes a moment, because everything in view is sent to the graphics card. Wait until it is really there.
+requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => document.getElementById('loading').classList.add('done'), 50)));

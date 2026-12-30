@@ -37,7 +37,7 @@ export function floorHeight(x, z) {
 // Past the wreck the height is given above the sea floor: [x, height above the floor, z].
 const ONWARD = [
   [-8, 5, -221], [-14, 5, -233], [-10, 5.2, -247], [-1.5, 4.2, -262], [0, 3, -275], [0, 2.7, -290], [0, 3, -306],
-  [2, 5, -322], [0, 6, -340], [-2, 6.5, -366], [0, 8, -392], [0, 11, -414], [0, 7.5, -442], [0, 5.5, -470], [0, 5.5, -486], [0, 6.6, -496], [0, 6.9, -505],
+  [2, 5, -322], [0, 6, -340], [-2, 6.5, -366], [0, 8, -392], [0, 11, -414], [0, 7, -440], [0, 5.5, -460], [0, 8.2, -482], [0, 9, -494], [0, 8.3, -505],
 ];
 const curve = points => { const c = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))); c.arcLengthDivisions = 1000; return c; };
 export const upperRoute = curve(ROUTE);          // beach to wreck only

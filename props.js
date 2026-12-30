@@ -46,7 +46,10 @@ export function addProps({ matrix, scatterModel, instanced, whole, pieces, model
     ...many(CONCHES, () => ground(between(-8, 8), between(2, 34), between(0.17, 0.3), 0.06))]);
 
   // ----- Rocks -----
-  const boulder = shade(whole(models.namaqualand_boulder_04), 0xb8b0a8), stone = shade(whole(models.rock_07), 0xd8d0c8);
+  const boulder = shade(whole(models.namaqualand_boulder_04), 0xb8b0a8), stone = shade(whole(models.rock_07), 0xffffff);
+  boulder.material.color.multiplyScalar(1.7);             // both scans are very dark
+  stone.material.color.multiplyScalar(2.6);
+  boulder.material.metalness = stone.material.metalness = 0;
   scatterModel(boulder, [
     ...many(REEF_BOULDERS, () => { const size = between(1.4, 4.5); return ground(...beside(size * 0.5 + 2.6, 22, -98, -16), size, 0.14, 0.25); }),
     ...many(DEEP_ROCKS / 3, () => { const size = between(1.5, 5); return ground(...beside(size * 0.5 + 6, 24, -470, -245), size, 0.14, 0.25); })]);
@@ -70,12 +73,17 @@ export function addProps({ matrix, scatterModel, instanced, whole, pieces, model
   }));
 
   // ----- Temple -----
-  const front = shared.uBeacon.value.z + 14.2, marble = { map: grain.marble, scale: 0.12, strength: 0.6, bump: 0.02 };
+  const front = -483, marble = { map: grain.marble, scale: 0.12, strength: 0.6, bump: 0.02 };
   const plinth = paint(join([new THREE.BoxGeometry(3.6, 0.4, 3.6), new THREE.BoxGeometry(3, 1.7, 3).translate(0, 1.05, 0), new THREE.BoxGeometry(3.5, 0.3, 3.5).translate(0, 2.05, 0)]), new THREE.Color(0.42, 0.43, 0.4));
-  const stands = [-1, 1].map(s => [s * 7.4, floorHeight(s * 7.4, front) - 0.1, front, s]);
-  instanced(plinth, wet(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { detail: { ...marble, scale: 0.3 } }), stands.map(([x, y, z]) => matrix(x, y, z, 1)));
-  scatterModel(shade(whole(models.horse_statue_01, { only: 0 }), 0x7f857f, { detail: marble }), stands.map(([x, y, z, s]) => matrix(x, y + 2.15, z, 5.6, s < 0 ? 0.35 : Math.PI - 0.35)));
-  scatterModel(shade(whole(models.marble_bust_01), 0x858a84, { detail: marble }), [
-    matrix(-4.2, floorHeight(-4.2, -462) - 0.3, -462, 3.8, 0.5, 0.1, 0.35), matrix(5.2, floorHeight(5.2, -472) - 0.7, -472, 3.4, -0.7, -0.15, -0.3),
-    matrix(11, floorHeight(11, -441) - 0.3, -441, 4.2, -0.6, 0.05, 0.12)]);
+  const stands = [-1, 1].map(s => [s * 12.2, floorHeight(s * 12.2, front) - 0.2, front, s]);
+  instanced(plinth, wet(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { detail: { ...marble, scale: 0.3 } }), stands.map(([x, y, z]) => matrix(x, y, z, 1.7)));
+  const horse = shade(whole(models.horse_statue_01, { only: 0 }), 0xffffff, { detail: marble }), bust = shade(whole(models.marble_bust_01), 0xffffff, { detail: marble });
+  for (const { material } of [horse, bust]) { material.metalness = 0; }
+  horse.material.color.setRGB(0.42, 0.5, 0.36);           // stained by algae, like the columns
+  bust.material.color.setRGB(1.2, 1.3, 1.1);
+  scatterModel(horse, stands.map(([x, y, z, s]) => matrix(x, y + 2.15 * 1.7, z, 9.5, s < 0 ? 0.35 : Math.PI - 0.35)));
+  scatterModel(bust, [
+    matrix(-6.6, floorHeight(-6.6, -473) - 0.4, -473, 4.2, 0.4, 0.1, 0.4),
+    // Colossal heads, sunk to the chin on either side of the approach.
+    matrix(-15.5, floorHeight(-15.5, -441) - 4.6, -441, 15, 0.75, 0.1, 0.2), matrix(17, floorHeight(17, -455) - 5.4, -455, 16, -0.8, -0.08, -0.14)]);
 }

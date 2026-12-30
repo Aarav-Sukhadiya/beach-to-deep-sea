@@ -18,8 +18,8 @@ export const STOPS = [
   { z: -209, look: [2, -74, -233], title: 'The wreck', text: 'Her cargo still lies where it spilled.' },
   { z: -264, look: [0.5, -78.6, -292], title: 'The whale fall', text: 'One whale’s skeleton can feed the sea floor for decades. Swim through the ribs.' },
   { z: -338, look: [0, -76, -372], title: 'The glowing garden', text: 'Sea pens as tall as trees, lit from within.' },
-  { z: -482, look: [0, -98, -512], title: 'The drowned temple', text: 'Coral has moved in, and something still glows on the altar.' },
-  { z: -504, look: [0, -100.4, -512], title: 'The pearl', text: 'The end of the dive. Stay as long as you like.' },
+  { z: -458, look: [0, -93.5, -512], title: 'The drowned temple', text: 'No chart marks this place. Coral and vines have had it to themselves for centuries.' },
+  { z: -504, look: [0, -98.6, -512], title: 'The pearl', text: 'It wakes when someone comes near. Stay as long as you like.' },
 ];
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;

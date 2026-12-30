@@ -5,8 +5,9 @@ Run `./start.sh`, then scroll. Click the dots or press the left and right arrow 
 - `main.js`: settings at the top (how much coral, fish, seagrass…), and where everything stands
 - `life.js`: shapes of the palms, corals, small fish, mantas and jellyfish
 - `details.js`: extra scenery (beach plants, crabs, gulls, islands, kelp, turtles, whales, rock towers, glowing deep-sea life, wreck cargo), with its own amounts at the top
-- `beyond.js`: everything past the wreck (whale skeleton, glowing garden, drowned temple)
+- `beyond.js`: everything past the wreck (whale skeleton, glowing garden, the overgrown temple and its waking pearl)
 - `props.js`: the scanned models (treasure chest, statues, tropical plants, shells, rocks)
+- `moments.js`: short scenes where animals, plants and light come together at each viewpoint (experimental)
 - `lod.js`: draws only what is in view, with simpler versions of things further away
 - `tour.js`: the viewpoints, with their captions, where the camera looks, and how long the scroll lingers
 - `water.js`: water surface, colour by depth, caustics and light shafts

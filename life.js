@@ -260,7 +260,7 @@ export function makeJelly(color) {
              float heart = smoothstep(0.55, 0.0, length(vL.xz)) * (0.5 + 0.5 * pow(abs(sin(a * 2.0)), 3.0));
              float g = 0.05 + rim * 0.75 + ribs * 0.22 + heart * 0.4 + smoothstep(0.1, 0.0, vL.y) * 0.5;`}
         float dist = distance(cameraPosition, vP);
-        gl_FragColor = vec4(mix(uColor, vec3(1.0), rim * 0.25) * g * exp(-dist * 0.045) * 1.3, 1.0);
+        gl_FragColor = vec4(mix(uColor, vec3(1.0), rim * 0.25) * g * exp(-dist * 0.045) * 1.3 * pulseAt(vP), 1.0);
       }`,
   });
   const jelly = new THREE.Group();
