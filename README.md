@@ -9,7 +9,8 @@ Run `./start.sh`, then scroll. Click the dots or press the left and right arrow 
 - `props.js`: the scanned models (treasure chest, statues, tropical plants, shells, rocks)
 - `moments.js`: short scenes where animals, plants and light come together at each viewpoint (experimental)
 - `lod.js`: draws only what is in view, with simpler versions of things further away
-- `tour.js`: the viewpoints, with their captions, where the camera looks, and how long the scroll lingers
+- `loading.js`: the rising water and progress shown while everything loads
+- `tour.js`: the viewpoints, with their names, where the camera looks, and how long the scroll lingers
 - `water.js`: water surface, colour by depth, caustics and light shafts
 - `world.js`: sea floor height and the camera's route
 

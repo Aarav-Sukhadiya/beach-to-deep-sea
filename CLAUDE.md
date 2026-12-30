@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-A scroll-driven three.js scene: the camera travels from a beach, through the surface, over a reef, past a shipwreck and on to a drowned temple, pausing at captioned viewpoints.
+A scroll-driven three.js scene: the camera travels from a beach, through the surface, over a reef, past a shipwreck and on to a drowned temple, pausing at viewpoints.
 
 ## Running
 
@@ -20,7 +20,8 @@ There is no build step, package manager, linter or test suite: plain ES modules,
 - `props.js`: places Poly Haven models across all zones. `addProps()` runs after `addBeyond()` and is now the last thing placed; add new scenery there.
 - `moments.js`: scenes that play when the camera settles at a viewpoint.
 - `lod.js`: detail levels, culling and shadow casters for scattered objects.
-- `tour.js`: `STOPS` (viewpoints), the scroll-to-distance mapping, captions and navigation dots.
+- `tour.js`: `STOPS` (viewpoints), the scroll-to-distance mapping and navigation dots.
+- `loading.js`: loading screen progress. Its markup, styles and error message are in `index.html`, so they work before any module loads.
 - `main.js`: count settings at the top, asset loading, placement of everything, post-processing, and the frame loop.
 
 **Coordinates.** Sea level is y = 0. The journey runs towards negative z, from about z = 42 on the beach to z = -505. `ROUTE` covers the beach to the wreck; `ONWARD` continues it, with heights given above the sea floor. Place things on the ground with `floorHeight(x, z)`. Keep objects out of the camera's lane near x = 0; the reef code skips `|x| < 2.3`. Changing `FLOOR` or `ROUTE` means checking the other, plus the hard-coded z ranges and positions in `main.js`.
@@ -60,6 +61,7 @@ For models with several meshes use `whole()` (joins them; they must share a mate
 **Performance.** `instanced()` returns an `InstancedMesh` that holds every copy but is never drawn or added to the scene. `scatter()` in `lod.js` makes up to four simplified versions sharing its vertex data, and `chooseDetail()` refills them with the copies in view when the camera has moved enough. Changing the returned mesh's matrices afterwards therefore does nothing.
 - Things that move are either single objects, wrapped in `fade(object, size)` so they are hidden when water hides them, or fish: `crowd()` plus `addSchool()`, one mesh per school, skipped when out of view.
 - `shadowMap.autoUpdate` is off. `frame()` redraws shadows when the shadow area steps, and every third frame on the beach. A separate coarse mesh per scattered object exists only for the shadow pass.
+- Load files through `load(loader, name)` from `loading.js`, inside the one `Promise.all`, so the loading screen counts them. Building blocks the page, so `main.js` calls `await stage(text, amount)` between parts to let the screen redraw; put one before any new slow part.
 - Shaders are compiled before the loading screen goes away; toggling lights or `castShadow` at runtime would force recompiling.
 - Light shafts are computed at half size.
 - Open the page with `?stats` and read `stats.renderer.info.render` in the console: expect about 1 to 3 million triangles. A sudden jump usually means a new object bypasses `lod.js`.

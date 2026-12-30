@@ -7,16 +7,25 @@
 <style>
   body { margin: 0; height: 3300vh; /* tour.js sets the exact height */ background: #04222f; }
   canvas { position: fixed; inset: 0; display: block; }
-  #loading { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: 2rem; text-align: center;
-             background: #04222f; color: #cfe9ee; font: 1.1rem/1.5 system-ui, sans-serif; transition: opacity 1.2s; }
-  #caption { position: fixed; z-index: 1; left: clamp(1.25rem, 5vw, 4.5rem); bottom: clamp(1.5rem, 9vh, 5.5rem); max-width: min(27rem, 72vw); pointer-events: none;
-             color: #fff; font: 1.05rem/1.5 system-ui, sans-serif; text-shadow: 0 1px 3px rgb(0 20 30 / .75), 0 0 22px rgb(0 20 30 / .6);
-             opacity: 0; transform: translateY(.75rem); transition: opacity .7s, transform .7s; }
-  #caption::before { content: ''; position: absolute; z-index: -1; inset: -5rem -7rem -6rem -9rem;
-             background: radial-gradient(closest-side, rgb(0 22 32 / .62), rgb(0 22 32 / .38) 50%, transparent); }
-  #caption.show { opacity: 1; transform: none; }
-  #caption h2 { margin: 0 0 .35rem; font-size: clamp(1.7rem, 4vw, 2.7rem); line-height: 1.1; font-weight: 600; letter-spacing: -.015em; text-wrap: balance; }
-  #caption p { margin: 0; text-wrap: pretty; }
+  #loading { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: 2rem; text-align: center; overflow: hidden;
+             background: #04222f; color: #fff; font: 1.05rem/1.5 system-ui, sans-serif; transition: background-color 1.4s; }
+  #loading[hidden] { display: none; }
+  /* Only moved with transforms, which stay smooth while the page is busy building the scene. */
+  #loading .water { position: absolute; inset: 0; background: linear-gradient(#17707d, #0b4656 45%, #052a38);
+             transform: translateY(calc(100% - var(--level, 0%))); transition: transform .9s cubic-bezier(.3, .7, .3, 1); }
+  #loading .water::before, #loading .water::after { content: ''; position: absolute; left: 0; bottom: calc(100% - 1px); width: calc(100% + 400px); height: 24px;
+             background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 24' preserveAspectRatio='none'%3E%3Cpath fill='%2317707d' d='M0 12Q50 0 100 12T200 12T300 12T400 12V24H0Z'/%3E%3C/svg%3E") 0 0 / 400px 24px repeat-x; animation: drift 7s linear infinite; }
+  #loading .water::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 24' preserveAspectRatio='none'%3E%3Cpath fill='%233d9aa3' d='M0 12Q50 0 100 12T200 12T300 12T400 12V24H0Z'/%3E%3C/svg%3E"); bottom: calc(100% + 4px); opacity: .55; animation-duration: 11s; animation-direction: reverse; }
+  @keyframes drift { to { transform: translateX(-400px); } }
+  #loading .words { position: relative; width: min(36rem, 100%); transition: opacity .5s; }
+  #loading h1 { margin: 0 0 1.5rem; font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.1; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+  #loading p { margin: 0; }
+  #loading .percent { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #loading button { margin-top: 1.25rem; padding: .6rem 1.4rem; border: 0; border-radius: .5rem; background: #fff; color: #04222f; font: inherit; font-weight: 600; cursor: pointer; }
+  #loading button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  #loading.done { background-color: transparent; pointer-events: none; }
+  #loading.done .words { opacity: 0; }
+  #loading.done .water { transform: translateY(calc(100% + 40px)); transition: transform 2s cubic-bezier(.6, 0, .5, 1); }
   #stops { position: fixed; z-index: 1; right: .6rem; top: 50%; transform: translateY(-50%); display: grid; }
   #stops button { position: relative; width: 2rem; height: 2rem; padding: 0; border: 0; background: none; cursor: pointer; }
   #stops button::before { content: ''; position: absolute; inset: 0; margin: auto; width: .5rem; height: .5rem; border-radius: 50%;
@@ -26,8 +35,13 @@
   #stops span { position: absolute; right: 2.1rem; top: 50%; transform: translateY(-50%); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s;
              color: #fff; font: .9rem system-ui, sans-serif; text-shadow: 0 1px 4px rgb(0 20 30 / .9); }
   #stops button:hover span, #stops button:focus-visible span { opacity: 1; }
-  @media (prefers-reduced-motion: reduce) { #caption, #stops * { transition: none; } }
-  #loading.done { opacity: 0; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) {
+    #stops *, #loading .water { transition: none; }
+    #loading .water::before, #loading .water::after { animation: none; }
+    #loading { transition: opacity .8s; }
+    #loading.done { background-color: #04222f; opacity: 0; }
+    #loading.done .water { transform: none; transition: none; }
+  }
 </style>
 <script type="importmap">
 { "imports": {
@@ -37,13 +51,41 @@
 </script>
 </head>
 <body>
-<div id="caption"><h2></h2><p></p></div>
 <nav id="stops" aria-label="Viewpoints"></nav>
-<div id="loading">Loading…</div>
+<div id="loading">
+  <div class="water"></div>
+  <div class="words">
+    <h1>Beach to deep sea</h1>
+    <div role="progressbar" aria-label="Loading the scene" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <p class="percent">0%</p>
+      <p class="doing">Getting ready</p>
+    </div>
+  </div>
+</div>
 <script>
+  // Not in a module, so it still works when a module can't be loaded.
+  function loadingFailed(message, retry) {
+    const words = document.querySelector('#loading:not(.done) .words');
+    if (!words || words.querySelector('[role=alert]')) return;
+    const text = document.createElement('p');
+    text.setAttribute('role', 'alert');
+    text.textContent = message;
+    words.querySelector('[role=progressbar]').replaceWith(text);
+    if (!retry) return;
+    const button = document.createElement('button');
+    button.textContent = 'Try again';
+    button.onclick = () => location.reload();
+    words.append(button);
+  }
+  function sceneFailed() {
+    if (!document.createElement('canvas').getContext('webgl2')) loadingFailed('This scene needs WebGL 2, which is turned off or missing in this browser.');
+    else loadingFailed('The scene could not be loaded. Check your internet connection, then try again.', true);
+  }
   if (location.protocol === 'file:')
-    document.getElementById('loading').textContent = 'Run ./start.sh in this folder to open the scene. Browsers block 3D models in double-clicked files.';
+    loadingFailed('Run ./start.sh in this folder to open the scene. Browsers block 3D models in double-clicked files.');
+  addEventListener('error', sceneFailed);
+  addEventListener('unhandledrejection', sceneFailed);
 </script>
-<script type="module" src="main.js"></script>
+<script type="module" src="main.js" onerror="sceneFailed()"></script>
 </body>
 </html>

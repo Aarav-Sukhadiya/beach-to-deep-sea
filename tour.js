@@ -1,4 +1,4 @@
-// Viewpoints: places where the scroll lingers, the camera turns to something worth seeing and a caption appears.
+// Viewpoints: places where the scroll lingers and the camera turns to something worth seeing.
 import * as THREE from 'three';
 import { route } from './world.js';
 
@@ -7,19 +7,19 @@ const METRES_PER_SCREEN = 22;          // how far one screen of scrolling travel
 const PAUSE = 1.2;                     // screens of scrolling spent at each viewpoint
 const TURN = 15;                       // metres before and after a viewpoint over which the camera turns
 
-// z: where the camera stops. look: a fixed point, or the name of something that moves (see main.js).
+// title: the label beside the dot. z: where the camera stops. look: a fixed point, or the name of something that moves (see main.js).
 export const STOPS = [
-  { z: 42, title: 'Beach to deep sea', text: 'Scroll to walk down to the water. The view slows wherever there is something to see.' },
-  { z: 11, look: [-4.5, 2.5, -60], title: 'The shore', text: 'Islands on the horizon, gulls overhead, and the reef just showing under the waves.' },
-  { z: -31, look: [5.5, -7.2, -44], title: 'The reef', text: 'Corals, sea fans and anemones crowd every rock the sunlight reaches.' },
-  { z: -54, look: 'turtle', title: 'The kelp forest', text: 'A green turtle circles between stalks as tall as a house.' },
-  { z: -111, look: 'whale', title: 'The drop-off', text: 'The sea floor falls away here, and whales pass through the blue.' },
-  { z: -158, look: [1, -61, -178], title: 'Last light', text: 'Below this, the only light is your lamp and the animals themselves.' },
-  { z: -209, look: [2, -74, -233], title: 'The wreck', text: 'Her cargo still lies where it spilled.' },
-  { z: -264, look: [0.5, -78.6, -292], title: 'The whale fall', text: 'One whale’s skeleton can feed the sea floor for decades. Swim through the ribs.' },
-  { z: -338, look: [0, -76, -372], title: 'The glowing garden', text: 'Sea pens as tall as trees, lit from within.' },
-  { z: -458, look: [0, -93.5, -512], title: 'The drowned temple', text: 'No chart marks this place. Coral and vines have had it to themselves for centuries.' },
-  { z: -504, look: [0, -98.6, -512], title: 'The pearl', text: 'It wakes when someone comes near. Stay as long as you like.' },
+  { z: 42, title: 'Beach to deep sea' },
+  { z: 11, look: [-4.5, 2.5, -60], title: 'The shore' },
+  { z: -31, look: [5.5, -7.2, -44], title: 'The reef' },
+  { z: -54, look: 'turtle', title: 'The kelp forest' },
+  { z: -111, look: 'whale', title: 'The drop-off' },
+  { z: -158, look: [1, -61, -178], title: 'Last light' },
+  { z: -209, look: [2, -74, -233], title: 'The wreck' },
+  { z: -264, look: [0.5, -78.6, -292], title: 'The whale fall' },
+  { z: -338, look: [0, -76, -372], title: 'The glowing garden' },
+  { z: -458, look: [0, -93.5, -512], title: 'The drowned temple' },
+  { z: -504, look: [0, -98.6, -512], title: 'The pearl' },
 ];
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -52,10 +52,9 @@ export function tourAt(amount) {
   return { distance, index: nearNext ? i : i - 1, hold: 1 - smoothstep(Math.abs(stop.distance - distance), 0, reach), through: nearNext ? 0 : 1 };
 }
 
-// ---------- Captions, and the dots that jump between viewpoints ----------
+// ---------- The dots that jump between viewpoints ----------
 export function makeGuide(still) {
-  const caption = document.getElementById('caption'), dots = document.getElementById('stops');
-  const title = caption.querySelector('h2'), text = caption.querySelector('p');
+  const dots = document.getElementById('stops');
   const room = () => document.documentElement.scrollHeight - innerHeight;
   let current = -1, trip = 0, heading = -1;     // heading: the viewpoint a jump is on its way to
   function goTo(i) {
@@ -91,14 +90,11 @@ export function makeGuide(still) {
     dots.append(b);
     return b;
   });
-  return ({ index, hold }) => {
+  return ({ index }) => {
     if (index !== current) {
       buttons[current]?.removeAttribute('aria-current');
       buttons[index].setAttribute('aria-current', 'true');
       current = index;
     }
-    const show = hold > 0.7;
-    if (show && title.textContent !== STOPS[index].title) { title.textContent = STOPS[index].title; text.textContent = STOPS[index].text; }
-    caption.classList.toggle('show', show);
   };
 }

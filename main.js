@@ -15,6 +15,7 @@ import { addDetails } from './details.js';
 import { addBeyond } from './beyond.js';
 import { addProps } from './props.js';
 import { makeMoments } from './moments.js';
+import { finish, load, stage } from './loading.js';
 import { STOPS, makeGuide, tourAt } from './tour.js';
 
 // ---------- Settings ----------
@@ -41,7 +42,7 @@ const camera = new THREE.PerspectiveCamera(58, 1, 0.08, 1500);
 const textures = new THREE.TextureLoader().setPath('assets/');
 const models = new GLTFLoader().setPath('assets/').setMeshoptDecoder(MeshoptDecoder);
 async function texture(name, repeat = 1, color = false) {
-  const t = await textures.loadAsync(name);
+  const t = await load(textures, name);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.setScalar(repeat);
   t.anisotropy = 16;
@@ -78,17 +79,18 @@ function aimSky(sky, azimuth) {
 }
 
 const [sky, waterNormals, sand, ripples, palmBark, coralRock, coralSkin, coralGravel, marble, scans, ...loaded] = await Promise.all([
-  new HDRLoader().setPath('assets/').loadAsync('sky.hdr'),
+  load(new HDRLoader().setPath('assets/'), 'sky.hdr'),
   texture('waternormals.jpg'),
   surface('coast_sand_01', 1), texture('aerial_beach_01-normal.webp').then(normalMap => ({ normalMap })), surface('palm_tree_bark', 1),
   surface('coral_mud_01', 3), surface('coral_fort_wall_01', 2), surface('coral_gravel', 1), texture('marble_rock_01-color.webp', 1, true),
   Promise.all(['treasure_chest', 'cannon_01', 'wine_barrel_01', 'wooden_crate_01', 'antique_ceramic_vase_01', 'wooden_lantern_01', 'marble_bust_01',
     'horse_statue_01', 'lambis_shell', 'fern_02', 'calathea_orbifolia_01', 'crystalline_iceplant', 'rock_07', 'namaqualand_boulder_04']
-    .map(async n => [n, (await models.loadAsync(n + '.glb')).scene])).then(Object.fromEntries),
-  ...['shell', 'ship', 'boulder', 'rock', 'driftwood', 'fish'].map(n => models.loadAsync(n + '.glb').then(g => g.scene)),
+    .map(async n => [n, (await load(models, n + '.glb')).scene])).then(Object.fromEntries),
+  ...['shell', 'ship', 'boulder', 'rock', 'driftwood', 'fish'].map(n => load(models, n + '.glb').then(g => g.scene)),
 ]);
 const [shell, ship, boulder, rock, driftwood, fishModel] = loaded;
 
+await stage('Shaping the beach', 0.76);
 // ---------- Light ----------
 shared.uSun.value.copy(aimSky(sky, -1.05));
 scene.background = scene.environment = sky;
@@ -246,6 +248,7 @@ const crowns = [];
     matrix(x, floorHeight(x, z) - size * 0.08, z, size, random() * 6.28)), Array(6).fill(new THREE.Color(0.75, 0.66, 0.58)));
 }
 
+await stage('Growing the reef', 0.79);
 // ---------- Reef ----------
 {
   const part = unit(boulder);
@@ -373,6 +376,7 @@ const mantas = [[1.5, -22, -116, 17, 0.09, 0], [1.1, -34, -132, 13, -0.11, 2]].m
   return { manta, y, z, radius, speed, start };
 });
 
+await stage('Sinking the ship', 0.82);
 // ---------- Deep sea ----------
 const jellies = Array.from({ length: JELLY_COUNT }, (_, i) => {
   const jelly = life.makeJelly([0x4fc3ff, 0x9a6bff, 0xff6fb5, 0x54ffd0][i % 4]);
@@ -418,7 +422,10 @@ scene.add(specks);
 
 // Must stay last, in this order: see details.js and beyond.js.
 const kit = { scene, matrix, instanced, scatterModel, unit, addSchool, models: { shell, rock, boulder, driftwood, ...scans }, whole, pieces, coralRock, uScale: specks.material.uniforms.uScale, crowd, grain: { rock: coralRock.map, wood: palmBark.map, skin: coralSkin.map, marble } };
-const details = addDetails(kit), beyond = addBeyond(kit);
+await stage('Adding the wildlife', 0.84);
+const details = addDetails(kit);
+await stage('Building the deep', 0.87);
+const beyond = addBeyond(kit);
 addProps(kit);
 const directMoment = makeMoments({ scene, uScale: kit.uScale, schools, ...details.actors, jellies: beyond.jellies });
 
@@ -570,7 +577,9 @@ function frame(ms) {
 {
   const hidden = [];
   scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+  await stage('Preparing the light', 0.91);
   await renderer.compileAsync(scene, camera);
+  await stage('Preparing the textures', 0.95);
   scene.traverse(o => { for (const m of [o.material].flat()) for (const key of ['map', 'normalMap', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m?.[key]) renderer.initTexture(m[key]); });
   for (const o of hidden) o.visible = false;
 }
@@ -578,6 +587,7 @@ if (location.search.includes('stats')) {           // open the page with ?stats 
   renderer.info.autoReset = false;
   window.stats = { renderer, scene, camera };
 }
+await stage('Filling the sea', 0.98);
 renderer.setAnimationLoop(frame);
 // The first picture takes a moment, because everything in view is sent to the graphics card. Wait until it is really there.
-requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => document.getElementById('loading').classList.add('done'), 50)));
+requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(finish, 50)));
